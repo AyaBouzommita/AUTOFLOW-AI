@@ -14,18 +14,34 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Check Backend Initialization
+        id: check_backend
+        run: |
+          if [ -f backend/package.json ]; then
+            echo "enabled=true" >> $GITHUB_OUTPUT
+          else
+            echo "enabled=false" >> $GITHUB_OUTPUT
+            echo "Notice: backend/package.json not yet created (scheduled for Phase 3). Skipping job gracefully."
+          fi
+
       - name: Setup Node.js 22
+        if: steps.check_backend.outputs.enabled == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: 'npm'
-          cache-dependency-path: backend/package.json
 
       - name: Install dependencies
+        if: steps.check_backend.outputs.enabled == 'true'
         working-directory: ./backend
-        run: npm ci
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
 
       - name: Run backend tests
+        if: steps.check_backend.outputs.enabled == 'true'
         working-directory: ./backend
         run: npm test
 
@@ -36,18 +52,34 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Check Frontend Initialization
+        id: check_frontend
+        run: |
+          if [ -f frontend/package.json ]; then
+            echo "enabled=true" >> $GITHUB_OUTPUT
+          else
+            echo "enabled=false" >> $GITHUB_OUTPUT
+            echo "Notice: frontend/package.json not yet created (scheduled for Phase 4). Skipping job gracefully."
+          fi
+
       - name: Setup Node.js 22
+        if: steps.check_frontend.outputs.enabled == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: 'npm'
-          cache-dependency-path: frontend/package.json
 
       - name: Install dependencies
+        if: steps.check_frontend.outputs.enabled == 'true'
         working-directory: ./frontend
-        run: npm ci
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
 
       - name: Build frontend bundle
+        if: steps.check_frontend.outputs.enabled == 'true'
         working-directory: ./frontend
         run: npm run build
 
@@ -58,19 +90,30 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Check AI Service Initialization
+        id: check_ai
+        run: |
+          if [ -f ai-service/requirements.txt ]; then
+            echo "enabled=true" >> $GITHUB_OUTPUT
+          else
+            echo "enabled=false" >> $GITHUB_OUTPUT
+            echo "Notice: ai-service/requirements.txt not yet created (scheduled for Phase 5). Skipping job gracefully."
+          fi
+
       - name: Setup Python 3.13
+        if: steps.check_ai.outputs.enabled == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-          cache: 'pip'
-          cache-dependency-path: ai-service/requirements.txt
 
       - name: Install Python dependencies
+        if: steps.check_ai.outputs.enabled == 'true'
         working-directory: ./ai-service
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Run Pytest
+        if: steps.check_ai.outputs.enabled == 'true'
         working-directory: ./ai-service
         run: pytest -v
