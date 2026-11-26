@@ -1,0 +1,16 @@
+order_id,date,customer_id,region,product_category,product_name,units_sold,unit_price,total_revenue,status
+ORD-1001,2025-01-05,CUST-201,North America,Electronics,Noise-Cancelling Headphones,12,149.99,1799.88,Completed
+ORD-1002,2025-01-12,CUST-202,Europe,Office Supplies,Ergonomic Chair,4,289.50,1158.00,Completed
+ORD-1003,2025-01-18,CUST-203,Asia Pacific,Electronics,Wireless Mechanical Keyboard,25,89.00,2225.00,Completed
+ORD-1004,2025-01-25,CUST-204,North America,Furniture,Standing Desk Pro,2,550.00,1100.00,Completed
+ORD-1005,2025-02-02,CUST-205,Europe,Electronics,USB-C Multiport Dock,40,45.00,1800.00,Completed
+ORD-1006,2025-02-10,CUST-206,Latin America,Office Supplies,Eco Writing Notebooks (10pk),80,12.50,1000.00,Completed
+ORD-1007,2025-02-14,CUST-207,North America,Electronics,Noise-Cancelling Headphones,8,149.99,1199.92,Completed
+ORD-1008,2025-02-22,CUST-208,Asia Pacific,Electronics,4K HDR Monitor 27-inch,6,380.00,2280.00,Completed
+ORD-1009,2025-03-01,CUST-209,Europe,Furniture,Standing Desk Pro,5,550.00,2750.00,Completed
+ORD-1010,2025-03-09,CUST-210,North America,Office Supplies,Ergonomic Chair,10,289.50,2895.00,Completed
+ORD-1011,2025-03-15,CUST-211,Asia Pacific,Electronics,USB-C Multiport Dock,30,45.00,1350.00,Completed
+ORD-1012,2025-03-24,CUST-212,North America,Electronics,4K HDR Monitor 27-inch,9,380.00,3420.00,Completed
+ORD-1013,2025-04-03,CUST-213,Europe,Electronics,Wireless Mechanical Keyboard,15,89.00,1335.00,Completed
+ORD-1014,2025-04-11,CUST-214,Latin America,Furniture,Standing Desk Pro,1,550.00,550.00,Completed
+ORD-1015,2025-04-20,CUST-215,North America,Office Supplies,Eco Writing Notebooks (10pk),50,12.50,625.00,Completed

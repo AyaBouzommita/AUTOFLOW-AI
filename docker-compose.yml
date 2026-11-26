@@ -1,0 +1,15 @@
+services:
+  # Optional MongoDB instance for developers preferring local Docker
+  mongodb:
+    image: mongo:7.0
+    container_name: autoflow_mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: autoflow_ai
+
+volumes:
+  mongo_data:
