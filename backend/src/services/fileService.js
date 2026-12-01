@@ -7,8 +7,9 @@ export const sanitizeFileName = (fileName) => {
   if (!fileName || typeof fileName !== 'string') {
     return 'unnamed.csv';
   }
-  // Strip path traversal indicators and dangerous characters
-  return path.basename(fileName).replace(/[^a-zA-Z0-9._-]/g, '_');
+  // Normalize Windows and POSIX separators before extracting basename cross-platform
+  const normalized = fileName.replace(/\\/g, '/');
+  return path.posix.basename(normalized).replace(/[^a-zA-Z0-9._-]/g, '_') || 'unnamed.csv';
 };
 
 export const deleteTempFile = async (filePath) => {
