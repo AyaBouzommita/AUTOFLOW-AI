@@ -1,0 +1,13 @@
+employee_id,department,role,location,salary,bonus,tenure_years,status
+EMP-101,Engineering,Backend Engineer,Paris,68000,5500,4,Active
+EMP-102,Engineering,Frontend Engineer,Lyon,62000,4200,3,Active
+EMP-103,Engineering,Platform Architect,Paris,85000,9000,6,Active
+EMP-104,Product,Product Manager,Remote,72000,6000,5,Active
+EMP-105,Product,UX Designer,Lyon,54000,3000,2,Active
+EMP-106,Operations,Logistics Lead,Marseille,58000,3500,4,Active
+EMP-107,Operations,Supply Analyst,Marseille,49000,2500,2,Active
+EMP-108,Finance,Financial Controller,Paris,76000,7000,5,Active
+EMP-109,Finance,Accountant,Lyon,51000,2800,3,Active
+EMP-110,Engineering,Data Engineer,Remote,74000,6500,4,Active
+EMP-111,Operations,Quality Coordinator,Paris,47000,2000,1,On Leave
+EMP-112,Finance,Payroll Specialist,Remote,52000,2600,3,Active
