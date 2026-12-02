@@ -13,6 +13,9 @@ import dashboardRoutes from './routes/dashboardRoutes.js';
 
 const app = express();
 
+// Trust first reverse-proxy hop (Render/Railway/Fly.io) for accurate rate limiting & client IP
+app.set('trust proxy', 1);
+
 // Security headers with Helmet
 app.use(helmet());
 

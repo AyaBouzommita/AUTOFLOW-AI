@@ -18,9 +18,14 @@ docker compose down
 ```
 
 ## Production (External MongoDB Atlas)
-Provide required environment variables (`CLIENT_URL`, `MONGODB_URI`, `JWT_SECRET`, `GEMINI_API_KEY`, `VITE_API_URL`) via `.env` or your host environment:
+Provide required environment variables (`CLIENT_URL`, `MONGODB_URI`, `JWT_SECRET`, `GEMINI_API_KEY`, `VITE_API_URL`) via `.env` or your host environment (see `.env.production.example`):
 ```bash
 docker compose -f docker-compose.prod.yml up --build -d
 docker compose -f docker-compose.prod.yml ps
 docker compose -f docker-compose.prod.yml down
 ```
+
+## Public Cloud Deployment (Recommended Free MVP Stack)
+- **Frontend (`frontend/`)**: **Vercel** (Free Tier) — Root Directory `frontend`, Build Command `npm run build`, Output Directory `dist`, Env `VITE_API_URL=https://<render-app>.onrender.com/api`.
+- **Backend + AI Service (root `Dockerfile`)**: **Render** (Free Docker Web Service) — runs Express + FastAPI in one container sharing `/app/backend/uploads/temp`, Health Check Path `/api/health`.
+- **Database**: **MongoDB Atlas M0** (Free Tier).
