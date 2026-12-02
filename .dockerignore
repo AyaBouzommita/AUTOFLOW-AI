@@ -1,0 +1,13 @@
+.git
+.gitignore
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/.pytest_cache
+**/__pycache__
+**/*.pyc
+backend/uploads/temp/*
+!backend/uploads/temp/.gitkeep
+frontend/dist
+frontend/.vite

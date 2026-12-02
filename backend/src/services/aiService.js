@@ -9,6 +9,19 @@ const client = axios.create({
   }
 });
 
+const buildAiError = (prefix, error) => {
+  const errorDetail = error.response?.data?.detail || error.message;
+  const err = new Error(`${prefix}: ${errorDetail}`);
+  if (error.response?.status) {
+    err.statusCode = error.response.status;
+  } else if (error.code === 'ECONNABORTED') {
+    err.statusCode = 504;
+  } else {
+    err.statusCode = 503;
+  }
+  return err;
+};
+
 export const aiService = {
   // Check health and readiness of FastAPI AI service
   checkHealth: async () => {
@@ -34,8 +47,7 @@ export const aiService = {
       const response = await client.post('/ai/plan', payload);
       return response.data;
     } catch (error) {
-      const errorDetail = error.response?.data?.detail || error.message;
-      throw new Error(`AI Planner Agent execution failed: ${errorDetail}`);
+      throw buildAiError('AI Planner Agent execution failed', error);
     }
   },
 
@@ -53,8 +65,7 @@ export const aiService = {
       const response = await client.post('/ai/execute', payload);
       return response.data;
     } catch (error) {
-      const errorDetail = error.response?.data?.detail || error.message;
-      throw new Error(`AI Execution Agent failed: ${errorDetail}`);
+      throw buildAiError('AI Execution Agent failed', error);
     }
   }
 };

@@ -20,6 +20,7 @@ import { MarkdownRenderer } from '../common/MarkdownRenderer';
 
 export const ExecutionTracker = ({ execution, workflow }) => {
   const [copied, setCopied] = useState(false);
+  const [copiedTraces, setCopiedTraces] = useState(false);
 
   if (!execution) {
     return (
@@ -35,11 +36,18 @@ export const ExecutionTracker = ({ execution, workflow }) => {
   const markdownContent = execution.finalReport?.markdownContent || execution.reportMarkdown;
   const validationResults = execution.validationResults;
 
-  const handleCopyReport = () => {
-    if (markdownContent) {
-      navigator.clipboard.writeText(markdownContent);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+  const copyToClipboard = (text, setFlag) => {
+    if (!text) return;
+    navigator.clipboard.writeText(text);
+    setFlag(true);
+    setTimeout(() => setFlag(false), 2000);
+  };
+
+  const handleCopyReport = () => copyToClipboard(markdownContent, setCopied);
+
+  const handleCopyTraces = () => {
+    if (execution.taskResults?.length) {
+      copyToClipboard(JSON.stringify(execution.taskResults, null, 2), setCopiedTraces);
     }
   };
 
@@ -153,6 +161,11 @@ export const ExecutionTracker = ({ execution, workflow }) => {
           <CardHeader
             title="Task Execution Traces"
             subtitle="Step-by-step tool results and calculated outputs"
+            action={
+              <Button size="sm" variant="secondary" onClick={handleCopyTraces} icon={copiedTraces ? Check : Copy}>
+                {copiedTraces ? 'Copied' : 'Copy Traces'}
+              </Button>
+            }
           />
           <CardBody className="p-0">
             <div className="divide-y divide-slate-200">

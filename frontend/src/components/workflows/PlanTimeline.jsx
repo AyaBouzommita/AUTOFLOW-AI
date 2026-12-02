@@ -13,9 +13,11 @@ import {
 } from 'lucide-react';
 import { Card, CardHeader, CardBody } from '../common/Card';
 import { Badge } from '../common/Badge';
+import { Button } from '../common/Button';
 
 export const PlanTimeline = ({ plan, workflowStatus }) => {
-  const [copied, setCopied] = useState(false);
+  const [copiedHash, setCopiedHash] = useState(false);
+  const [copiedPlan, setCopiedPlan] = useState(false);
 
   if (!plan || !plan.tasks || plan.tasks.length === 0) {
     return (
@@ -30,12 +32,11 @@ export const PlanTimeline = ({ plan, workflowStatus }) => {
   const planVersion = plan.version ?? plan.planVersion ?? 1;
   const planHash = plan.hash ?? plan.planHash;
 
-  const handleCopyHash = () => {
-    if (planHash) {
-      navigator.clipboard.writeText(planHash);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
+  const copyToClipboard = (text, setFlag) => {
+    if (!text) return;
+    navigator.clipboard.writeText(text);
+    setFlag(true);
+    setTimeout(() => setFlag(false), 2000);
   };
 
   return (
@@ -44,7 +45,17 @@ export const PlanTimeline = ({ plan, workflowStatus }) => {
         title="Agent 1 — Structured Execution Plan"
         subtitle="Formulated by Google Gemini 2.5 Flash via LangGraph orchestration"
         action={
-          <Badge status={workflowStatus} />
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => copyToClipboard(JSON.stringify(plan, null, 2), setCopiedPlan)}
+              icon={copiedPlan ? Check : Copy}
+            >
+              {copiedPlan ? 'Copied' : 'Copy Plan'}
+            </Button>
+            <Badge status={workflowStatus} />
+          </div>
         }
       />
 
@@ -71,11 +82,11 @@ export const PlanTimeline = ({ plan, workflowStatus }) => {
             {planHash ? `${planHash.substring(0, 16)}...${planHash.substring(planHash.length - 8)}` : 'N/A'}
           </span>
           <button
-            onClick={handleCopyHash}
+            onClick={() => copyToClipboard(planHash, setCopiedHash)}
             className="text-slate-400 hover:text-white transition-colors p-1"
             title="Copy full cryptographic hash"
           >
-            {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+            {copiedHash ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
           </button>
         </div>
       </div>
@@ -116,6 +127,34 @@ export const PlanTimeline = ({ plan, workflowStatus }) => {
                   <p className="text-xs text-slate-600 leading-relaxed mb-3">
                     {task.description}
                   </p>
+
+                  {/* Explicit Plan Parameters (Metrics, Group By, Derived Formulas) */}
+                  {task.parameters && (
+                    task.parameters.metrics?.length > 0 ||
+                    task.parameters.group_by?.length > 0 ||
+                    task.parameters.derived_metrics?.length > 0
+                  ) && (
+                    <div className="flex flex-wrap gap-1.5 mb-3">
+                      {task.parameters.metrics?.length > 0 && (
+                        <span className="text-[10px] font-mono bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-200">
+                          Metrics: {task.parameters.metrics.join(', ')}
+                        </span>
+                      )}
+                      {task.parameters.group_by?.length > 0 && (
+                        <span className="text-[10px] font-mono bg-purple-50 text-purple-700 px-2 py-0.5 rounded border border-purple-200">
+                          Group by: {task.parameters.group_by.join(', ')}
+                        </span>
+                      )}
+                      {task.parameters.derived_metrics?.map((dm, dIdx) => (
+                        <span
+                          key={dIdx}
+                          className="text-[10px] font-mono bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200"
+                        >
+                          {dm.name}: {dm.numerator && dm.denominator ? `${dm.numerator} / ${dm.denominator}` : dm.operation}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                   {/* Dependencies & Parameters metadata */}
                   <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-200/60 text-[11px] text-slate-500">

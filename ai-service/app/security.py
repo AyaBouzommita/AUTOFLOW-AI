@@ -23,6 +23,33 @@ class SecurityValidationError(Exception):
         self.status_code = status_code
 
 
+_OPTIONAL_PARAM_EXT_KEYS = {
+    "group_combinations",
+    "sort_by",
+    "sort_stat",
+    "sort_order",
+    "limit",
+    "filters",
+}
+
+
+def _canonicalize_value(val):
+    if isinstance(val, dict):
+        return {k: _canonicalize_value(val[k]) for k in sorted(val.keys())}
+    if isinstance(val, list):
+        return [_canonicalize_value(v) for v in val]
+    return val
+
+
+def _canonicalize_task_parameters(params_dict: dict) -> dict:
+    cleaned = {
+        k: v
+        for k, v in params_dict.items()
+        if not (k in _OPTIONAL_PARAM_EXT_KEYS and v is None)
+    }
+    return _canonicalize_value(cleaned)
+
+
 def compute_plan_hash(tasks: List[TaskItem]) -> str:
     """
     Compute deterministic SHA-256 hex digest identical to backend Workflow.computePlanHash.
@@ -30,16 +57,23 @@ def compute_plan_hash(tasks: List[TaskItem]) -> str:
     if not tasks:
         raise ValueError("Tasks list must be non-empty to compute plan hash")
 
-    canonical_tasks = [
-        {
+    canonical_tasks = []
+    for t in tasks:
+        entry = {
             "id": str(t.id).strip(),
             "name": str(t.name).strip(),
             "tool": str(t.tool).strip(),
             "dependencies": sorted(t.dependencies) if t.dependencies else [],
             "expected_output": str(t.expected_output).strip(),
         }
-        for t in tasks
-    ]
+        if getattr(t, "parameters", None) is not None:
+            params_dict = (
+                t.parameters.model_dump()
+                if hasattr(t.parameters, "model_dump")
+                else dict(t.parameters)
+            )
+            entry["parameters"] = _canonicalize_task_parameters(params_dict)
+        canonical_tasks.append(entry)
 
     serialized = json.dumps(canonical_tasks, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()

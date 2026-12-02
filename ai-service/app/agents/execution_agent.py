@@ -76,10 +76,32 @@ class ExecutionAgent:
     def _verify_approval(self, state: ExecutionState) -> ExecutionState:
         req = state["request"]
         verified_hash = verify_approved_plan(req.approved_plan)
+        explicit_plan_dimensions: List[str] = []
+        seen_dims = set()
+        report_task: Optional[Dict[str, Any]] = None
+        for t in req.approved_plan.tasks:
+            if t.parameters:
+                for dim in (t.parameters.group_by or []):
+                    if dim not in seen_dims:
+                        seen_dims.add(dim)
+                        explicit_plan_dimensions.append(dim)
+                for combo in (t.parameters.group_combinations or []):
+                    if len(combo) >= 2:
+                        combo_key = " × ".join(combo)
+                        if combo_key not in seen_dims:
+                            seen_dims.add(combo_key)
+                            explicit_plan_dimensions.append(combo_key)
+            if t.tool == "report_generation":
+                report_task = t.model_dump()
+
         context: Dict[str, Any] = {
             "workflow_id": req.workflow_id,
             "workflow_name": req.approved_plan.workflow_name or "AutoFlow Workflow",
             "objective": req.approved_plan.objective or req.original_request,
+            "plan_tasks": [t.model_dump() for t in req.approved_plan.tasks],
+            "has_explicit_plan_parameters": any(t.parameters is not None for t in req.approved_plan.tasks),
+            "explicit_plan_dimensions": explicit_plan_dimensions,
+            "report_task": report_task,
         }
         return {"verified_hash": verified_hash, "context": context}
 
@@ -208,28 +230,48 @@ class ExecutionAgent:
                 )
             )
 
-        # 3. Aggregation reconciliation check
+        # 3. Aggregation reconciliation check across ALL target metrics and dimensions
+        # Uses untruncated pre-limit sums so Top-N/Bottom-N tables still reconcile faithfully.
         analysis = context.get("analysis") or {}
         calculations = context.get("calculations") or {}
         kpis = calculations.get("kpis", {})
-        primary_metric = analysis.get("primary_metric")
+        multi_breakdowns = analysis.get("multi_metric_breakdowns") or {}
+        untruncated_sums = analysis.get("untruncated_grouped_sums") or {}
+        target_metrics = analysis.get("target_metrics") or (
+            [analysis["primary_metric"]] if analysis.get("primary_metric") else []
+        )
 
-        if primary_metric and f"total_{primary_metric}" in kpis:
-            grand_total = float(kpis[f"total_{primary_metric}"])
+        dims_for_recon = list(untruncated_sums.keys()) or list(multi_breakdowns.keys())
+        if dims_for_recon and target_metrics:
+            dimension_metrics = analysis.get("dimension_metrics") or {}
             reconciled = True
-            for dim, rows in analysis.get("grouped_breakdowns", {}).items():
-                grouped_sum = sum(float(r.get("sum") or 0.0) for r in rows)
-                if abs(grouped_sum - grand_total) > 0.1:
-                    reconciled = False
-                    discrepancies.append(
-                        f"Grouped sum for '{dim}' ({grouped_sum:.2f}) differs from total ({grand_total:.2f})."
-                    )
+            for dim in dims_for_recon:
+                dim_metric_list = dimension_metrics.get(dim) or target_metrics
+                rows = multi_breakdowns.get(dim, [])
+                dim_untrunc = untruncated_sums.get(dim) or {}
+                for m in dim_metric_list:
+                    total_key = f"total_{m}"
+                    if total_key not in kpis:
+                        continue
+                    grand_total = float(kpis[total_key])
+                    if m in dim_untrunc:
+                        grouped_sum = float(dim_untrunc[m])
+                    else:
+                        grouped_sum = sum(
+                            float((r.get("metrics", {}).get(m) or {}).get("sum") or 0.0)
+                            for r in rows
+                        )
+                    if abs(grouped_sum - grand_total) > 0.1:
+                        reconciled = False
+                        discrepancies.append(
+                            f"Grouped sum of '{m}' for '{dim}' ({grouped_sum:.2f}) differs from total ({grand_total:.2f})."
+                        )
             checks.append(
                 ValidationCheckSchema(
                     checkName="aggregation_reconciliation",
                     passed=reconciled,
                     details=(
-                        "All grouped dimension totals reconcile with grand total."
+                        f"All grouped dimension totals reconcile with grand totals for metrics: {', '.join(target_metrics)}."
                         if reconciled
                         else "; ".join(discrepancies)
                     ),
@@ -251,9 +293,27 @@ class ExecutionAgent:
             )
         )
 
-        # Surface anomalies detected during csv_analysis
-        for anom in analysis.get("anomalies", []):
-            discrepancies.append(f"Anomaly detected ({anom.get('type')}): {anom}")
+        # 5. Separate data-quality defects from statistical IQR outlier observations
+        anomalies = analysis.get("anomalies", [])
+        quality_anomalies = [a for a in anomalies if a.get("type") != "iqr_outliers"]
+        outlier_anomalies = [a for a in anomalies if a.get("type") == "iqr_outliers"]
+
+        for anom in quality_anomalies:
+            discrepancies.append(f"Data quality anomaly ({anom.get('type')}) in '{anom.get('column', 'dataset')}': {anom.get('count', 0)} record(s)")
+
+        if outlier_anomalies or analysis.get("iqr_checks"):
+            outlier_summary = (
+                ", ".join(f"{o.get('column')}: {o.get('count')} outlier(s)" for o in outlier_anomalies)
+                if outlier_anomalies
+                else "no statistical outliers detected"
+            )
+            checks.append(
+                ValidationCheckSchema(
+                    checkName="statistical_outlier_review",
+                    passed=True,
+                    details=f"IQR outlier observation summary (not treated as data corruption): {outlier_summary}.",
+                )
+            )
 
         is_valid = all(c.passed for c in checks) and state.get("execution_status") == "Completed"
         return {
@@ -272,28 +332,52 @@ class ExecutionAgent:
         if state.get("execution_status") != "Completed":
             return {"final_report": None}
 
+        # Strict plan compliance: do NOT generate a final report if report_generation was not in the approved plan.
+        report_task = context.get("report_task")
+        if not report_task:
+            return {"final_report": None}
+
+        analysis = context.get("analysis") or {}
+        calculations = context.get("calculations") or {}
         verified_metrics = {
             "inspection": {
                 k: v
                 for k, v in (context.get("inspection") or {}).items()
                 if k != "sample_rows"
             },
-            "numeric_summary": (context.get("analysis") or {}).get("numeric_summary", {}),
-            "kpis": (context.get("calculations") or {}).get("kpis", {}),
-            "anomalies": (context.get("analysis") or {}).get("anomalies", []),
+            "active_filters": analysis.get("filters_applied") or context.get("active_filters") or [],
+            "sort_metadata": analysis.get("sort_metadata") or {},
+            "numeric_summary": analysis.get("numeric_summary", {}),
+            "kpis": calculations.get("kpis", {}),
+            "requested_kpis": calculations.get("requested_kpis", {}),
+            "derived_results": calculations.get("derived_results", {}),
+            "iqr_checks": analysis.get("iqr_checks", []),
+            "anomalies": analysis.get("anomalies", []),
         }
-        qualitative = self.gemini_client.synthesize_findings(
-            objective=context.get("objective", ""),
-            verified_metrics=verified_metrics,
-        )
-        if qualitative:
-            context["qualitative_synthesis"] = qualitative
+        try:
+            qualitative = self.gemini_client.synthesize_findings(
+                objective=context.get("objective", ""),
+                verified_metrics=verified_metrics,
+            )
+            if qualitative:
+                context["qualitative_synthesis"] = qualitative
+                context["synthesis_status"] = "generated"
+            else:
+                context["synthesis_status"] = "deterministic_only"
+        except Exception as exc:
+            context["synthesis_status"] = "deterministic_fallback"
+            err_msg = str(exc)
+            if any(tok in err_msg.lower() for tok in ("429", "resource_exhausted", "quota")):
+                context["synthesis_reason"] = (
+                    "Gemini API quota/rate limit exceeded (429). Deterministic fallback active — "
+                    "check your API quota or upgrade to Pro to restore AI qualitative synthesis."
+                )
+            else:
+                context["synthesis_reason"] = (
+                    f"AI provider did not respond ({err_msg}). Deterministic fallback active."
+                )
 
-        # Compile or refresh final report if report_generation ran or wasn't yet formatted with synthesis
-        report_dict = context.get("final_report")
-        if report_dict is None or context.get("qualitative_synthesis"):
-            report_dict = run_report_generation(df, {"id": "final_report"}, context)
-
+        report_dict = run_report_generation(df, report_task, context)
         return {"final_report": FinalReportSchema.model_validate(report_dict)}
 
     def _build_graph(self):

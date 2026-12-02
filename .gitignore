@@ -27,6 +27,7 @@ dist/
 build/
 out/
 .next/
+frontend/.vite/
 
 # Temporary uploads and runtime data
 backend/uploads/temp/*

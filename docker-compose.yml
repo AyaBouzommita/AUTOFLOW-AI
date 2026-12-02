@@ -1,5 +1,5 @@
+# Development Docker Compose (includes local MongoDB 7.0)
 services:
-  # Optional MongoDB instance for developers preferring local Docker
   mongodb:
     image: mongo:7.0
     container_name: autoflow_mongo
@@ -10,6 +10,53 @@ services:
       - mongo_data:/data/db
     environment:
       MONGO_INITDB_DATABASE: autoflow_ai
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: autoflow_api_dev
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    ports:
+      - "5000:5000"
+      - "8000:8000"
+    environment:
+      NODE_ENV: development
+      PORT: 5000
+      AI_PORT: 8000
+      CLIENT_URL: http://localhost:5173
+      AI_SERVICE_URL: http://127.0.0.1:8000
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/autoflow_ai}
+      JWT_SECRET: ${JWT_SECRET:-dev_only_secret_replace_in_prod_32chars_min}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      MAX_FILE_SIZE: ${MAX_FILE_SIZE:-5242880}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      MAX_CSV_SIZE_BYTES: ${MAX_CSV_SIZE_BYTES:-5242880}
+    volumes:
+      - uploads_temp:/app/backend/uploads/temp
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:5000/api}
+    container_name: autoflow_frontend_dev
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "5173:80"
 
 volumes:
   mongo_data:
+  uploads_temp:

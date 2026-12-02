@@ -10,6 +10,54 @@ AuthorizedTool = Literal[
 ]
 
 
+DerivedOperation = Literal[
+    "ratio",
+    "weighted_avg",
+    "sum",
+    "mean",
+    "median",
+    "min",
+    "max",
+    "count",
+    "share_percent",
+]
+
+
+class DerivedMetricSpec(BaseModel):
+    """Structured derived calculation or ratio formula specified by the Planner Agent."""
+
+    name: str = Field(..., min_length=1, max_length=100)
+    operation: DerivedOperation
+    numerator: Optional[str] = None
+    denominator: Optional[str] = None
+    column: Optional[str] = None
+    description: Optional[str] = None
+
+
+class FilterCondition(BaseModel):
+    """Structured read-only filter predicate specified by the Planner Agent."""
+
+    column: str = Field(..., min_length=1, max_length=120)
+    operator: Literal["eq", "ne", "gt", "gte", "lt", "lte", "in", "contains"] = "eq"
+    value: Any = None
+
+
+class TaskParameters(BaseModel):
+    """Explicit execution directives from Planner Agent (columns, group-by, formulas, filters, sorting)."""
+
+    columns: List[str] = Field(default_factory=list)
+    metrics: List[str] = Field(default_factory=list)
+    group_by: List[str] = Field(default_factory=list)
+    operations: List[str] = Field(default_factory=list)
+    derived_metrics: List[DerivedMetricSpec] = Field(default_factory=list)
+    group_combinations: Optional[List[List[str]]] = None
+    sort_by: Optional[str] = None
+    sort_stat: Optional[Literal["sum", "mean", "median", "min", "max", "count"]] = None
+    sort_order: Optional[Literal["asc", "desc"]] = None
+    limit: Optional[int] = Field(default=None, ge=1, le=1000)
+    filters: Optional[List[FilterCondition]] = None
+
+
 class TaskItem(BaseModel):
     """Single atomic task in a structured Planner Agent workflow plan."""
 
@@ -19,6 +67,7 @@ class TaskItem(BaseModel):
     tool: AuthorizedTool
     dependencies: List[str] = Field(default_factory=list)
     expected_output: str = Field(..., min_length=2, max_length=500)
+    parameters: Optional[TaskParameters] = None
 
     @field_validator("id", "name", "description", "expected_output")
     @classmethod

@@ -30,6 +30,10 @@ const taskSchema = new mongoose.Schema(
     expected_output: {
       type: String,
       required: true
+    },
+    parameters: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null
     }
   },
   { _id: false }
@@ -193,6 +197,43 @@ const workflowSchema = new mongoose.Schema(
 workflowSchema.index({ userId: 1, createdAt: -1 });
 workflowSchema.index({ userId: 1, status: 1 });
 
+const OPTIONAL_PARAM_EXT_KEYS = new Set([
+  'group_combinations',
+  'sort_by',
+  'sort_stat',
+  'sort_order',
+  'limit',
+  'filters'
+]);
+
+const canonicalizeValue = (val) => {
+  if (Array.isArray(val)) {
+    return val.map(canonicalizeValue);
+  }
+  if (val && typeof val === 'object') {
+    const sorted = {};
+    for (const key of Object.keys(val).sort()) {
+      if (val[key] === undefined) {
+        continue;
+      }
+      sorted[key] = canonicalizeValue(val[key]);
+    }
+    return sorted;
+  }
+  return val;
+};
+
+const canonicalizeTaskParameters = (params) => {
+  const cleaned = {};
+  for (const key of Object.keys(params)) {
+    if (OPTIONAL_PARAM_EXT_KEYS.has(key) && (params[key] === null || params[key] === undefined)) {
+      continue;
+    }
+    cleaned[key] = params[key];
+  }
+  return canonicalizeValue(cleaned);
+};
+
 // Helper to compute deterministic SHA-256 hash of a task list
 workflowSchema.statics.computePlanHash = function (tasks) {
   if (!Array.isArray(tasks) || tasks.length === 0) {
@@ -200,13 +241,19 @@ workflowSchema.statics.computePlanHash = function (tasks) {
   }
 
   // Canonicalize structure: extract key fields in deterministic order
-  const canonicalTasks = tasks.map((t) => ({
-    id: String(t.id).trim(),
-    name: String(t.name).trim(),
-    tool: String(t.tool).trim(),
-    dependencies: Array.isArray(t.dependencies) ? [...t.dependencies].sort() : [],
-    expected_output: String(t.expected_output).trim()
-  }));
+  const canonicalTasks = tasks.map((t) => {
+    const entry = {
+      id: String(t.id).trim(),
+      name: String(t.name).trim(),
+      tool: String(t.tool).trim(),
+      dependencies: Array.isArray(t.dependencies) ? [...t.dependencies].sort() : [],
+      expected_output: String(t.expected_output).trim()
+    };
+    if (t.parameters && typeof t.parameters === 'object') {
+      entry.parameters = canonicalizeTaskParameters(t.parameters);
+    }
+    return entry;
+  });
 
   const jsonString = JSON.stringify(canonicalTasks);
   return crypto.createHash('sha256').update(jsonString, 'utf8').digest('hex');

@@ -162,3 +162,17 @@ cd frontend && npm run build
 - [Database Schema](docs/database-schema.md)
 - [REST API Documentation](docs/api-documentation.md)
 - [Two-Agent Specification](docs/ai-agents.md)
+
+---
+
+## 10. Docker
+
+```bash
+# Développement (MongoDB local + API Express/FastAPI + Frontend Nginx)
+docker compose up --build -d
+
+# Production (MongoDB Atlas externe via variables d'environnement)
+docker compose -f docker-compose.prod.yml up --build -d
+```
+
+Voir [DOCKER.md](DOCKER.md) pour les détails de configuration et les health checks.
